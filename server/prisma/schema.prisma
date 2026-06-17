@@ -1,0 +1,85 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  AGENT
+  ADMIN
+}
+
+enum TicketStatus {
+  OPEN
+  CLOSED
+}
+
+enum MessageDirection {
+  IN
+  OUT
+}
+
+model User {
+  id           String   @id @default(uuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(AGENT)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  tickets Ticket[]
+}
+
+model Contact {
+  id                String   @id @default(uuid())
+  phone             String   @unique
+  name              String?
+  whatsappJid       String   @unique
+  createdAt         DateTime @default(now())
+
+  // Needed by Baileys to archive/unarchive the chat (chatModify requires the
+  // key + timestamp of the chat's last message).
+  lastMsgId         String?
+  lastMsgFromMe     Boolean?
+  lastMsgTimestamp  Int?
+
+  tickets Ticket[]
+}
+
+model Ticket {
+  id             String       @id @default(uuid())
+  contactId      String
+  contact        Contact      @relation(fields: [contactId], references: [id])
+  assignedUserId String?
+  assignedUser   User?        @relation(fields: [assignedUserId], references: [id])
+  status         TicketStatus @default(OPEN)
+  openedAt       DateTime     @default(now())
+  closedAt       DateTime?
+  lastMessageAt  DateTime     @default(now())
+
+  messages Message[]
+
+  @@index([status])
+  @@index([assignedUserId])
+}
+
+model Message {
+  id             String           @id @default(uuid())
+  ticketId       String
+  ticket         Ticket           @relation(fields: [ticketId], references: [id])
+  direction      MessageDirection
+  body           String
+  whatsappMsgId  String?
+  sentAt         DateTime         @default(now())
+
+  @@index([ticketId])
+}
+
+model Setting {
+  key   String @id
+  value String
+}
